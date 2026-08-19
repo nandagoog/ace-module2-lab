@@ -14,6 +14,8 @@ import { challenges } from '../data/datacache'
 import * as security from '../lib/insecurity'
 import { UserModel } from '../models/user'
 import * as utils from '../lib/utils'
+// @ts-expect-error FIXME due to non-existing type definitions for notevil
+import { eval as safeEval } from 'notevil'
 
 const entities = new Entities()
 
@@ -58,7 +60,27 @@ export function getUserProfile () {
         if (!code) {
           throw new Error('Username is null')
         }
-        username = eval(code) // eslint-disable-line no-eval
+        const dangerousPatterns = [
+          /process/i,
+          /require/i,
+          /exec/i,
+          /spawn/i,
+          /Function/i,
+          /global/i,
+          /window/i,
+          /constructor/i,
+          /prototype/i,
+          /__proto__/i,
+          /import/i,
+          /fs/i,
+          /child_process/i,
+          /eval/i
+        ]
+        const isDangerous = dangerousPatterns.some(pattern => pattern.test(code))
+        if (isDangerous) {
+          throw new Error('Blocked potentially malicious code evaluation')
+        }
+        username = safeEval(code)
       } catch (err) {
         username = '\\' + username
       }
